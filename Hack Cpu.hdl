@@ -1,0 +1,57 @@
+CHIP CPU {
+    IN  inM[16],         
+        instruction[16], 
+        reset;           
+
+    OUT outM[16],        
+        writeM,          
+        addressM[15],    
+        pc[15];          
+
+    PARTS:
+
+    Not(in=instruction[15], out=isA);
+    And(a=instruction[15], b=instruction[5], out=da);
+    Or(a=isA, b=da, out=la);
+
+    Mux16(a=instruction, b=outM, sel=instruction[15], out=ain);
+    ARegister(in=ain, load=la, out=a, out[0..14]=addressM);
+
+
+    And(a=instruction[15], b=instruction[4], out=ld);
+    DRegister(in=outM, load=ld, out=d);
+
+
+    Mux16(a=a, b=inM, sel=instruction[12], out=y);
+    ALU(
+        x=d, 
+        y=y, 
+        zx=instruction[11], 
+        nx=instruction[10], 
+        zy=instruction[9], 
+        ny=instruction[8], 
+        f=instruction[7], 
+        no=instruction[6], 
+        out=outM, 
+        zr=zr, 
+        ng=ng
+    );
+
+
+    And(a=instruction[15], b=instruction[3], out=writeM);
+
+
+    Not(in=ng, out=nng);
+    Not(in=zr, out=nzr);
+    And(a=nng, b=nzr, out=pos);
+
+    And(a=instruction[2], b=ng, out=j1);
+    And(a=instruction[1], b=zr, out=j2);
+    And(a=instruction[0], b=pos, out=j3);
+
+    Or(a=j1, b=j2, out=j4);
+    Or(a=j4, b=j3, out=j5);
+    And(a=instruction[15], b=j5, out=jl);
+
+    PC(in=a, load=jl, inc=true, reset=reset, out[0..14]=pc);
+}
